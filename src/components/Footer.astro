@@ -1,0 +1,11 @@
+---
+import { href } from '../lib/urls';
+import { site } from '../site.config';
+
+const { text, links } = site.footer;
+---
+
+<footer class="foot">
+	<p>{text}{links.map((link, i) => <>{i ? ', ' : ' '}<a href={href(link.href)}>{link.label}</a></>)}{links.length > 0 && '.'}</p>
+	{site.credit && <p><a href="https://pixelraider.com/themes/fieldguide/" rel="nofollow">Theme: Fieldguide by PixelRaider</a></p>}
+</footer>

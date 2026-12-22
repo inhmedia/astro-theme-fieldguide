@@ -1,0 +1,37 @@
+---
+/** The index at the bottom of every list: all places, by first letter. When there are more categories than tabs, they come first. */
+import { getDirectory } from '../lib/content';
+import { byCategory, hasIndex, paths } from '../lib/listings';
+import { href } from '../lib/urls';
+import { site } from '../site.config';
+
+const { listings, places } = await getDirectory();
+const letters = Map.groupBy(places, ({ slug }) => slug.charAt(0).toUpperCase());
+const all = site.categories.length > 10 && site.categories;
+---
+
+{hasIndex(places, site) && (
+	<section class="index" id="index" aria-label="Index">
+		<div class="index__in">
+			{all && <h2 id="categories">All categories</h2>}
+			{all && (
+				<ul class="index__cols">
+					{all.map(({ slug, title }) => <li><a href={href(paths.category(slug))}>{title}</a> <span class="num">{byCategory(listings, slug).length}</span></li>)}
+				</ul>
+			)}
+			{places.length > 0 && <h2>Index by {site.words.place}</h2>}
+			{places.length > 0 && (
+				<div class="index__cols">
+					{[...letters].map(([letter, group]) => (
+						<div>
+							<h3>{letter}</h3>
+							<ul>
+								{group.map(({ slug, name, count }) => <li><a href={href(paths.place(slug))}>{name}</a> <span class="num">{count}</span></li>)}
+							</ul>
+						</div>
+					))}
+				</div>
+			)}
+		</div>
+	</section>
+)}

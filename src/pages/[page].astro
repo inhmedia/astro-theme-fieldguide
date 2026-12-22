@@ -1,0 +1,27 @@
+---
+/** The Markdown pages in src/content/pages/. */
+import type { GetStaticPaths } from 'astro';
+import { type CollectionEntry, render } from 'astro:content';
+import Tabs from '../components/Tabs.astro';
+import Base from '../layouts/Base.astro';
+import { getPages } from '../lib/content';
+
+export const getStaticPaths = (async () => (await getPages()).map((page) => ({ params: { page: page.id }, props: { page } }))) satisfies GetStaticPaths;
+
+interface Props {
+	page: CollectionEntry<'pages'>;
+}
+const { page } = Astro.props;
+const { title, heading, description, about, noindex } = page.data;
+const { Content } = await render(page);
+---
+
+<Base title={title} description={description} body={page.body} noindex={noindex} pageType={about ? 'AboutPage' : 'WebPage'}>
+	<div class="book book--wide">
+		<Tabs />
+		<article class="list" id="content">
+			<h1 class="page__title">{heading ?? title}</h1>
+			<div class="prose"><Content /></div>
+		</article>
+	</div>
+</Base>

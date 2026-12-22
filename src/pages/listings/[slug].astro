@@ -1,0 +1,132 @@
+---
+/** One listing: what it repairs, how to reach it, the week's hours, its pin, and others like it. */
+import type { GetStaticPaths } from 'astro';
+import { Image } from 'astro:assets';
+import { render } from 'astro:content';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import Entry from '../../components/Entry.astro';
+import Glyph from '../../components/Glyph.astro';
+import Legend from '../../components/Legend.astro';
+import Tabs from '../../components/Tabs.astro';
+import Base from '../../layouts/Base.astro';
+import { getDirectory, getFile } from '../../lib/content';
+import { parseHours } from '../../lib/hours';
+import { mapSource, picture } from '../../lib/images';
+import { listingRel } from '../../lib/listing-links';
+import { type Listing, categoryPages, combinedList, headingFor, listingTitle, nearby, paths, summaryLine } from '../../lib/listings';
+import { dayTimes } from '../../lib/open';
+import { dial } from '../../lib/phone';
+import { position } from '../../lib/pins';
+import { checkedLine, cut, formatDate } from '../../lib/text';
+import { href } from '../../lib/urls';
+import { site } from '../../site.config';
+
+export const getStaticPaths = (async () => {
+	const { listings } = await getDirectory();
+	return listings.map((listing) => ({ params: { slug: listing.slug }, props: { listing } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+	listing: Listing;
+}
+const { listing } = Astro.props;
+const { words, map } = site;
+const { listings, places } = await getDirectory();
+const category = site.categories.find(({ slug }) => slug === listing.category)!;
+const color = category.color ?? 'var(--cat-all)';
+const image = picture(listing);
+// A photo is at most 32rem tall (components.css), so an upright one is narrower than the page.
+const widest = image && Math.round((512 * image.width) / image.height);
+const file = await getFile(listing);
+const Text = file?.body?.trim() ? (await render(file)).Content : undefined;
+
+const week = listing.hours ? parseHours(listing.hours) : undefined;
+// The days in the site's language. The first of January 2024 was a Monday.
+const days = Array.from({ length: 7 }, (_, i) => formatDate(new Date(Date.UTC(2024, 0, i + 1)), site.locale, { weekday: 'long' }));
+const at = position(listing.lat, listing.lng, map);
+const mapSrc = at && map && (await mapSource(map.src));
+const near = nearby(listing, listings, 3, map);
+
+const crumbs = [
+	{ name: site.title, path: paths.home },
+	...(categoryPages(site).length ? [{ name: category.title, path: paths.category(category.slug) }] : []),
+	...(combinedList(listings, category.slug, listing.placeSlug, site).length ? [{ name: headingFor(words, category, listing.place), path: paths.combined(category.slug, listing.placeSlug) }] : []),
+	{ name: listing.name, path: paths.listing(listing.slug) },
+];
+---
+
+<Base
+	title={listingTitle(listing)}
+	description={cut(`${listing.name} in ${listing.place}. ${summaryLine(listing)}`)}
+	noindex={listing.noindex}
+	pageType="ItemPage"
+	breadcrumbs={crumbs}
+	business={listing}
+	image={image}
+	imageAlt={listing.imageAlt ?? listing.name}
+>
+	<div class:list={['book', !(at && map) && 'book--wide']}>
+		<Tabs current={listing.category} />
+		<article class="list listing" id="content">
+			<Breadcrumbs crumbs={crumbs.slice(0, -1)} />
+			<header class="listing__head" style={`--cat:${color}`}>
+				{category.icon && <span class="pin"><Glyph icon={category.icon} /></span>}
+				<h1 class="listing__name">{listing.name}</h1>
+				<p class="listing__what">{listing.summary}</p>
+			</header>
+			{(listing.phone || listing.url || listing.sponsored) && (
+				<p class="listing__act">
+					{listing.phone && <a class="btn num" href={dial(listing.phone)}>Call {listing.phone}</a>}
+					{listing.url && <a href={listing.url} rel={listingRel(listing.sponsored, site)}>Visit website</a>}
+					{listing.sponsored && <span class="sponsored">Sponsored</span>}
+				</p>
+			)}
+			{image && (
+				<div class="listing__photo" style={`--w:${image.width};--h:${image.height}`}>
+					<Image src={image} alt={listing.imageAlt ?? listing.name} widths={[480, 720, 960, 1280].filter((width) => width <= image.width)} sizes={`(min-width: 64rem) min(50vw, ${widest}px), min(100vw, ${widest}px)`} loading="eager" fetchpriority="high" />
+				</div>
+			)}
+			{Text && <div class="prose"><Text /></div>}
+			<div class="listing__facts">
+				<section aria-labelledby="details">
+					<h2 id="details">Details</h2>
+					<dl class="details">
+						{listing.price && <div><dt>Price</dt><dd>{listing.price}</dd></div>}
+						<div>
+							<dt>Address</dt>
+							<dd>{listing.address && `${listing.address}, `}{places.length ? <a href={href(paths.place(listing.placeSlug))}>{listing.place}</a> : listing.place}</dd>
+						</div>
+						{listing.features.length > 0 && <div><dt>Features</dt><dd><Legend features={listing.features} /></dd></div>}
+						{listing.checked && <div><dt>Listing</dt><dd>{checkedLine(listing.checked, site.locale)}</dd></div>}
+					</dl>
+				</section>
+				{week && (
+					<section aria-labelledby="hours">
+						<h2 id="hours">Hours</h2>
+						<p class="listing__open" data-hours={JSON.stringify(week)}></p>
+						<table class="week num">
+							<tbody>
+								{week.map((day, i) => <tr><th scope="row">{days[i]}</th><td>{dayTimes(day, site.clock)}</td></tr>)}
+							</tbody>
+						</table>
+					</section>
+				)}
+			</div>
+		</article>
+		{at && map && (
+			<aside class="map" aria-label="Map">
+				<div class="map__plot" style={`--w:${map.width};--h:${map.height}`}>
+					<img class="map__svg" src={mapSrc} alt={`${map.alt}, with ${listing.name} in ${listing.place} marked`} width={map.width} height={map.height} />
+					<span class="mpin" style={`--x:${at.x};--y:${at.y};--cat:${color}`}>{category.icon && <Glyph icon={category.icon} />}</span>
+				</div>
+			</aside>
+		)}
+		{near.length > 0 && (
+			<section class="listing__near" aria-labelledby="near">
+				<h2 id="near">{category.title} nearby</h2>
+				<ol>{near.map((other) => <Entry listing={other} level={3} />)}</ol>
+			</section>
+		)}
+	</div>
+	{(week || near.some(({ hours }) => hours)) && <script>import '../../scripts/listing.ts';</script>}
+</Base>

@@ -1,0 +1,42 @@
+---
+/** The map with a pin for each listing on the page. Pins that would cover each other share a square marker. */
+import type { Listing } from '../lib/listings';
+import { PIN, group, pinLabel, pinText, position } from '../lib/pins';
+import { mapSource } from '../lib/images';
+import { site } from '../site.config';
+import Legend from './Legend.astro';
+
+interface Props {
+	listings: Listing[];
+	/** The number of the first one in the list. */
+	start: number;
+}
+const { listings, start } = Astro.props;
+const map = site.map!;
+const src = await mapSource(map.src);
+const color = (listing: Listing) => site.categories.find(({ slug }) => slug === listing.category)?.color ?? 'var(--cat-all)';
+const points = listings.flatMap((listing, i) => {
+	const at = position(listing.lat, listing.lng, map);
+	return at ? [{ ...at, n: start + i, name: listing.name, slug: listing.slug, color: color(listing) }] : [];
+});
+---
+
+<aside class="map" aria-label="Map of the listings">
+	<div class="map__plot" style={`--w:${map.width};--h:${map.height}`}>
+		<img class="map__svg" src={src} alt={map.alt} width={map.width} height={map.height} />
+		<ul id="pins" aria-label="Pins on the map">
+			{group(points, PIN * map.width).map((items) => (
+				<li>
+					<a
+						class="mpin num"
+						href={`#listing-${items[0].slug}`}
+						data-n={items.map(({ n }) => n).join(' ')}
+						aria-label={pinLabel(items, site.words.many)}
+						style={`--x:${items[0].x};--y:${items[0].y};--cat:${items[0].color};--d:${pinText(items).length}`}>{pinText(items)}</a>
+				</li>
+			))}
+		</ul>
+		<template id="pin"><li><a class="mpin num"></a></li></template>
+	</div>
+	<Legend shared />
+</aside>

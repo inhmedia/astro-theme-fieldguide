@@ -1,0 +1,56 @@
+---
+/** The green cover: the name, the main links and, on pages with a list, the search. */
+import { getDirectory } from '../lib/content';
+import { type ListPage, hasIndex, headingFor } from '../lib/listings';
+import { href } from '../lib/urls';
+import { site } from '../site.config';
+
+interface Props {
+	/** The site's name is the H1 of the home page. */
+	home?: boolean;
+	/** Shows the search, for this category and with this place chosen, if any. */
+	search?: Pick<ListPage, 'category' | 'place'>;
+}
+const { home = false, search } = Astro.props;
+const { words } = site;
+const { listings, places } = await getDirectory();
+const category = site.categories.find(({ slug }) => slug === search?.category);
+const Name = home ? 'h1' : 'p';
+// The index isn't there when there's nothing to put in it.
+const nav = site.nav.filter((link) => link.href !== '/#index' || hasIndex(places, site));
+---
+
+<header class:list={['cover', !search && 'cover--small']}>
+	<div class="cover__in">
+		<div class="cover__top">
+			{search ? <span>{site.area}</span> : <p class="cover__title"><a href={href('/')}>{site.title}</a></p>}
+			<nav aria-label="Main">
+				{nav.map((link) => <a href={href(link.href)}>{link.label}</a>)}
+			</nav>
+		</div>
+		{search && (
+			<div class="cover__name">
+				<Name class="cover__title"><a href={href('/')}>{site.title}</a></Name>
+				<p class="cover__sub">{site.tagline}</p>
+			</div>
+		)}
+		{search && listings.length > 0 && (
+			<form class="ask" id="ask" role="search" action={href('/')}>
+				<div>
+					<label for="q">{words.search}</label>
+					<input id="q" name="q" type="search" placeholder={words.placeholder} autocomplete="off" />
+				</div>
+				{places.length > 0 && (
+					<div>
+						<label for="near">Near</label>
+						<select id="near" name="near" autocomplete="off">
+							<option value="" data-heading={headingFor(words, category)}>{words.anywhere}</option>
+							{places.map(({ slug, name }) => <option value={slug} data-heading={headingFor(words, category, name)} selected={slug === search.place}>{name}</option>)}
+						</select>
+					</div>
+				)}
+				<button type="submit">{words.find}</button>
+			</form>
+		)}
+	</div>
+</header>

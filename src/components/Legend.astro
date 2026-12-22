@@ -1,0 +1,21 @@
+---
+/** What the symbols mean. */
+import { site } from '../site.config';
+import Glyph from './Glyph.astro';
+
+interface Props {
+	/** Also explains the square marker. The CSS shows that line only while the map has one. */
+	shared?: boolean;
+	/** Only these features. */
+	features?: string[];
+}
+const { shared = false, features } = Astro.props;
+const shown = site.features.filter(({ slug }) => !features || features.includes(slug));
+---
+
+{(shown.length > 0 || shared) && (
+	<ul class="legend" aria-label={features ? undefined : 'Key to symbols'}>
+		{shown.map(({ icon, label }) => <li><Glyph icon={icon} />{label}</li>)}
+		{shared && <li><span class="legend__many"></span>Several {site.words.many}</li>}
+	</ul>
+)}

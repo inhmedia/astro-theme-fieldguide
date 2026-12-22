@@ -1,0 +1,37 @@
+---
+/** The categories as thumb tabs. The first ten show; the rest are in the index at the bottom of the lists. A single category needs none. */
+import { getDirectory } from '../lib/content';
+import { byCategory, categoryPages, paths } from '../lib/listings';
+import { href } from '../lib/urls';
+import { site } from '../site.config';
+import Glyph from './Glyph.astro';
+
+interface Props {
+	/** The category this page is about, or "all" for the whole list. */
+	current?: string;
+	/** Whether this page is the tab's own page, or one inside it. */
+	exact?: boolean;
+}
+const { current, exact = false } = Astro.props;
+const { listings } = await getDirectory();
+const categories = categoryPages(site);
+/** "All" only has an icon when the others do. */
+const icons = categories.some(({ icon }) => icon);
+const tabs = [
+	{ slug: 'all', name: 'All', icon: icons ? 'all' : undefined, color: undefined, path: paths.home, count: listings.length },
+	...categories.slice(0, 10).map((category) => ({ ...category, path: paths.category(category.slug), count: byCategory(listings, category.slug).length })),
+];
+---
+
+{categories.length > 0 && (
+	<nav class:list={['tabs', !icons && 'tabs--plain']} aria-label="Categories">
+		{tabs.map(({ slug, name, icon, color, path, count }) => (
+			<a class="tab" href={href(path)} aria-current={slug === current ? (exact ? 'page' : 'true') : undefined} style={`--cat:${color ?? 'var(--cat-all)'}`}>
+				{icon && <Glyph icon={icon} />}<span class="tab__name">{name}</span><span class="count num">{count}</span>
+			</a>
+		))}
+		{categories.length > 10 && (
+			<a class="tab tab--rest" href={href('/#categories')} style="--cat:var(--cat-all)">{icons && <Glyph icon="all" />}<span class="tab__name">All categories</span></a>
+		)}
+	</nav>
+)}

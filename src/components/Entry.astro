@@ -1,0 +1,42 @@
+---
+/**
+ * One listing in a list. Without a listing it renders the empty form that
+ * src/scripts/directory.ts copies and fills, so both kinds look the same.
+ */
+import { parseHours } from '../lib/hours';
+import { type Listing, paths } from '../lib/listings';
+import { checkedLine } from '../lib/text';
+import { href } from '../lib/urls';
+import { site } from '../site.config';
+import Glyph from './Glyph.astro';
+
+interface Props {
+	listing?: Listing;
+	/** Its number in the list and on the map. Without one, the category's icon shows instead. */
+	number?: number;
+	/** Heading level of the name. */
+	level: 2 | 3;
+}
+const { listing, number, level } = Astro.props;
+const Name = `h${level}` as 'h2' | 'h3';
+const category = site.categories.find(({ slug }) => slug === listing?.category);
+const has = (value: unknown) => !listing || value;
+/** What the script writes where, in the empty form. */
+const field = (name: string) => (listing ? undefined : name);
+---
+
+<li class="entry" id={listing && `listing-${listing.slug}`} data-n={number} style={listing && `--cat:${category?.color ?? 'var(--cat-all)'}`}>
+	<span class="pin num">{number ?? (category?.icon && <Glyph icon={category.icon} />)}</span>
+	<div>
+		<Name class="entry__name"><a href={listing && href(paths.listing(listing.slug))} data-field={field('name')}>{listing?.name}</a></Name>
+		<p class="entry__what" data-field={field('summary')}>{listing?.summary}</p>
+		<p class="entry__facts">
+			<b data-field={field('place')}>{listing?.place}</b>
+			{has(listing?.price) && <span data-field={field('price')}>{listing?.price}</span>}
+			{has(listing?.hours) && <span data-field={field('hours')} data-hours={listing?.hours ? JSON.stringify(parseHours(listing.hours)) : ''}></span>}
+			{has(listing?.checked) && <span data-field={field('checked')}>{listing?.checked && checkedLine(listing.checked, site.locale)}</span>}
+			{has(listing?.sponsored) && <span class="sponsored" data-field={field('sponsored')}>Sponsored</span>}
+		</p>
+	</div>
+	<div class="keys">{site.features.filter(({ slug }) => has(listing?.features.includes(slug))).map(({ slug, label, icon }) => <Glyph icon={icon} label={label} field={field(`feature-${slug}`)} />)}</div>
+</li>

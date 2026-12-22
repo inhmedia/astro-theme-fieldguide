@@ -1,0 +1,99 @@
+---
+/** Head tags for every page: title, description, robots, canonical, Open Graph, Twitter card and one JSON-LD graph. */
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import { settingPicture } from '../lib/images';
+import type { Listing } from '../lib/listings';
+import { type Crumb, breadcrumbNode, businessNode, ids, listNode, organizationNode, websiteNode } from '../lib/schema';
+import { excerpt } from '../lib/text';
+import { site } from '../site.config';
+
+export interface Props {
+	/** Rendered as "{title} | {site title}" unless that passes 60 characters or says the site's title twice. */
+	title: string;
+	/** Falls back to the first paragraph of `body`, then to the site's description. */
+	description?: string;
+	body?: string;
+	noindex?: boolean;
+	/** False for the 404 page, which has no address of its own. */
+	canonical?: boolean;
+	pageType?: 'WebPage' | 'CollectionPage' | 'AboutPage' | 'ItemPage';
+	/** From the home page down to this page. */
+	breadcrumbs?: Crumb[];
+	list?: { listings: Listing[]; start: number; total: number };
+	business?: Listing;
+	image?: ImageMetadata;
+	imageAlt?: string;
+}
+const { title, description, body, noindex = false, canonical = true, pageType = 'WebPage', breadcrumbs = [], list, business, image, imageAlt } = Astro.props;
+
+const origin = Astro.site ?? new URL(site.url);
+// Astro calls the 404 page /404/, an address that doesn't exist. It's built as /404.html.
+const page = new URL(Astro.url.pathname.replace(/\/404\/?$/, '/404.html'), origin).href;
+const branded = title.includes(site.title) ? title : `${title} | ${site.title}`;
+const pageTitle = [...branded].length > 60 ? title : branded;
+const metaDescription = description ?? excerpt(body) ?? site.description;
+
+// The largest cut of 1200 by 630 that the photo has room for. Below half of that it would look bad when shared, and the site's own picture goes instead.
+const cut = (picture: ImageMetadata) => {
+	const most = Math.min(1200, picture.width, Math.floor((picture.height * 1200) / 630));
+	return { width: most, height: Math.round((most * 630) / 1200) };
+};
+const own = image && cut(image).width >= 600;
+const shared = own ? image : settingPicture(site.defaultImage.src);
+const { width, height } = cut(shared);
+const ogImage = new URL((await getImage({ src: shared, width, height, fit: 'cover', format: 'jpg' })).src, origin).href;
+const ogAlt = own ? (imageAlt ?? title) : site.defaultImage.alt;
+const logo = new URL((await getImage({ src: settingPicture(site.organization.logo), format: 'png' })).src, origin).href;
+
+const webpage: Record<string, unknown> = {
+	'@type': pageType,
+	'@id': ids.webpage(page),
+	url: page,
+	name: pageTitle,
+	description: metaDescription,
+	inLanguage: site.locale,
+	isPartOf: { '@id': ids.website(origin) },
+	primaryImageOfPage: { '@type': 'ImageObject', url: ogImage },
+};
+const graph = [websiteNode(origin), organizationNode(origin, logo), webpage];
+if (breadcrumbs.length) {
+	graph.push(breadcrumbNode(page, breadcrumbs, origin));
+	webpage.breadcrumb = { '@id': ids.breadcrumb(page) };
+}
+if (list?.listings.length) {
+	graph.push(listNode(page, list, origin));
+	webpage.mainEntity = { '@id': ids.list(page) };
+}
+if (business) {
+	graph.push(businessNode(page, business, own ? ogImage : undefined));
+	webpage.mainEntity = { '@id': ids.business(page) };
+}
+// "<" is escaped so that no name can close the script element.
+const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
+---
+
+<title>{pageTitle}</title>
+<meta name="description" content={metaDescription} />
+{noindex && <meta name="robots" content="noindex" />}
+{canonical && <link rel="canonical" href={page} />}
+<meta name="author" content={site.author.name} />
+
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content={site.title} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={metaDescription} />
+{canonical && <meta property="og:url" content={page} />}
+<meta property="og:locale" content={site.locale.replace('-', '_')} />
+<meta property="og:image" content={ogImage} />
+<meta property="og:image:width" content={`${width}`} />
+<meta property="og:image:height" content={`${height}`} />
+<meta property="og:image:alt" content={ogAlt} />
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={metaDescription} />
+<meta name="twitter:image" content={ogImage} />
+<meta name="twitter:image:alt" content={ogAlt} />
+
+<script is:inline type="application/ld+json" set:html={jsonLd} />

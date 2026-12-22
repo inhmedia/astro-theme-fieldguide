@@ -1,0 +1,12 @@
+---
+/** One of the drawings in src/icons/, from the sheet in Sprite.astro. With a label it means something by itself; without, it's decoration. */
+interface Props {
+	icon: string;
+	label?: string;
+	/** Its name in the empty form in Entry.astro. */
+	field?: string;
+}
+const { icon, label, field } = Astro.props;
+---
+
+<svg class="glyph" data-field={field} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}><use href={`#i-${icon}`}></use></svg>

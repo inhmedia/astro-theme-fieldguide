@@ -1,0 +1,28 @@
+---
+import Index from '../components/Index.astro';
+import Tabs from '../components/Tabs.astro';
+import Base from '../layouts/Base.astro';
+import { getDirectory } from '../lib/content';
+import { categoryPages, hasIndex } from '../lib/listings';
+import { capital } from '../lib/text';
+import { href } from '../lib/urls';
+import { site } from '../site.config';
+
+const { places } = await getDirectory();
+/** What there is to use on this page, before the link to the home page. */
+const ways = [categoryPages(site).length > 0 && 'choose a category', hasIndex(places, site) && 'use the index below'].filter(Boolean);
+const back = capital([...ways, `${ways.length ? 'or ' : ''}go back to`].join(ways.length > 1 ? ', ' : ' '));
+---
+
+<Base title="Page not found" description={`This page isn’t on ${site.title}. The listing may have been removed, or the address may be wrong.`} noindex canonical={false}>
+	<div class="book book--wide">
+		<Tabs />
+		<article class="list" id="content">
+			<h1 class="page__title">Page not found</h1>
+			<div class="prose">
+				<p>The listing may have been removed, or the address may be wrong. {back} <a href={href('/')}>the whole list</a>.</p>
+			</div>
+		</article>
+	</div>
+	<Index />
+</Base>

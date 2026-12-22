@@ -1,0 +1,112 @@
+---
+/** Every page with a list: home, categories, places, and categories in a place. The rules are in src/lib/listings.ts. */
+import type { GetStaticPaths } from 'astro';
+import Add from '../components/Add.astro';
+import AreaMap from '../components/AreaMap.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import Entry from '../components/Entry.astro';
+import Index from '../components/Index.astro';
+import Legend from '../components/Legend.astro';
+import Tabs from '../components/Tabs.astro';
+import Base from '../layouts/Base.astro';
+import { getDirectory } from '../lib/content';
+import { type ListPage, byCategory, categoryPages, combinedList, headingFor, pageList, paths } from '../lib/listings';
+import { PIN, position } from '../lib/pins';
+import { href } from '../lib/urls';
+import { site } from '../site.config';
+
+export const getStaticPaths = (async () => {
+	const { listings } = await getDirectory();
+	return pageList(listings, site).map((page) => ({ params: { list: page.path.slice(1, -1) || undefined }, props: { page } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+	page: ListPage;
+}
+const { page } = Astro.props;
+const { words } = site;
+const { listings, places } = await getDirectory();
+const category = site.categories.find(({ slug }) => slug === page.category);
+const place = places.find(({ slug }) => slug === page.place);
+const home = page.path === '/';
+const Title = home ? 'h2' : 'h1';
+const level = home ? 3 : 2;
+
+const anyMap = listings.some(({ lat, lng }) => position(lat, lng, site.map));
+// What the search goes through: the category, whatever the place.
+const scope = category ? byCategory(listings, category.slug).length : listings.length;
+const last = page.start + page.listings.length - 1;
+const count = page.pages > 1 && page.number > 1 ? `${page.start} to ${last} of ${page.total} ${words.many}` : home || !page.total ? '' : `${page.total} ${page.total === 1 ? words.one : words.many}`;
+const next = Math.min(site.perPage, page.total - last);
+const pageAt = (number: number) => href(number === 1 ? page.root : `${page.root}${number}/`);
+
+// Links to the pages for one category in one place.
+const narrower = category && !place
+	? { label: `${category.title} by ${words.place}`, links: places.map(({ slug, name }) => ({ name: `In ${name}`, path: paths.combined(category.slug, slug), count: combinedList(listings, category.slug, slug, site).length })) }
+	: place && !category
+		? { label: `Categories in ${place.name}`, links: categoryPages(site).map(({ slug, title }) => ({ name: title, path: paths.combined(slug, place.slug), count: combinedList(listings, slug, place.slug, site).length })) }
+		: null;
+const narrow = narrower?.links.filter(({ count }) => count) ?? [];
+
+const crumbs = [
+	{ name: site.title, path: paths.home },
+	...(category ? [{ name: category.title, path: paths.category(category.slug) }] : []),
+	...(place ? [{ name: place.name, path: category ? paths.combined(category.slug, place.slug) : paths.place(place.slug) }] : []),
+];
+---
+
+<Base
+	home={home}
+	search={page}
+	title={page.title}
+	description={page.description}
+	noindex={page.noindex}
+	pageType="CollectionPage"
+	breadcrumbs={crumbs.length > 1 ? crumbs : []}
+	list={page}
+>
+	<div
+		class:list={['book', !anyMap && 'book--wide']}
+		id="list"
+		data-index={href('/search.json')}
+		data-category={page.category}
+		data-place={page.place}
+		data-heading={headingFor(words, category)}
+		data-pin={site.map && PIN * site.map.width}
+		data-many={words.many}
+		data-of={`of ${scope} ${words.many}`}
+		data-failed="The search didn’t load. Please try again."
+	>
+		<Tabs current={page.category ?? (page.place ? undefined : 'all')} exact={page.path === page.root && !page.place} />
+		<section class="list" id="content" aria-labelledby="title">
+			{category && place && <Breadcrumbs crumbs={crumbs.slice(0, -1)} />}
+			<div class="list__head">
+				<div>
+					<Title class="list__title" id="title" tabindex="-1">{page.heading}</Title>
+					<p class="list__count" id="count" role="status">{count}</p>
+				</div>
+				{listings.some(({ hours }) => hours) && <label class="open-only"><input type="checkbox" id="open" name="open" value="1" form="ask" autocomplete="off" /> Open today</label>}
+			</div>
+			{narrow.length > 0 && <nav class="narrow" aria-label={narrower!.label}>{narrow.map(({ name, path, count }) => <a href={href(path)}>{name} <span class="num">{count}</span></a>)}</nav>}
+			<ol id="entries">{page.listings.map((listing, i) => <Entry listing={listing} number={page.start + i} level={level} />)}</ol>
+			{page.total === 0 && <p class="none">No {words.many} listed yet.</p>}
+			{listings.length > 0 && (
+				<div class="none" id="none" hidden>
+					<p>Nobody {category ? `in this category${place ? ` and ${words.place}` : ''}` : place ? `in this ${words.place}` : 'on the list'} is open today. Clear “Open today” to see everyone.</p>
+					<p>No {words.many} match this search.</p>
+					{!home && <p><a href={href('/')}>Search the whole directory</a></p>}
+				</div>
+			)}
+			<p class="more" id="more" hidden={page.pages === 1}>
+				{page.number > 1 && <a href={pageAt(page.number - 1)} rel="prev">Show the previous {site.perPage}</a>}
+				{next > 0 && <a href={pageAt(page.number + 1)} rel="next">Show the next {next}</a>}
+			</p>
+			{!anyMap && listings.length > 0 && <Legend />}
+			<template id="entry"><Entry level={level} /></template>
+		</section>
+		{anyMap && <AreaMap listings={page.listings} start={page.start} />}
+	</div>
+	<Index />
+	<Add />
+	{listings.length > 0 && <script>import '../scripts/directory.ts';</script>}
+</Base>

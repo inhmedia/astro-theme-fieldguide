@@ -1,0 +1,18 @@
+---
+import { href } from '../lib/urls';
+import { site } from '../site.config';
+
+const { add } = site;
+---
+
+{add && (
+	<section class="add" id="add">
+		<div class="add__in">
+			<div>
+				<h2>{add.title}</h2>
+				<p>{add.text}</p>
+			</div>
+			<a class="btn" href={href(add.href)}>{add.button}</a>
+		</div>
+	</section>
+)}

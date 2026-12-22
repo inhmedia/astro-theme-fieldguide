@@ -1,0 +1,16 @@
+---
+/** Every icon the settings name, drawn once so the page can repeat them. */
+import { site } from '../site.config';
+
+const files = import.meta.glob<string>('../icons/*.svg', { query: '?raw', import: 'default', eager: true });
+const names = new Set(['all', ...site.categories.flatMap(({ icon }) => icon ?? []), ...site.features.map(({ icon }) => icon)]);
+const icons = [...names].map((name) => {
+	const [, viewBox, drawing] = files[`../icons/${name}.svg`]?.match(/<svg\b[^>]*?viewBox="([^"]+)"[^>]*>([\s\S]*)<\/svg>/) ?? [];
+	if (!drawing) throw new Error(`src/site.config.ts uses the icon "${name}", but there is no src/icons/${name}.svg with a viewBox.`);
+	return { name, viewBox, drawing };
+});
+---
+
+<svg class="sprite" aria-hidden="true">
+	{icons.map(({ name, viewBox, drawing }) => <symbol id={`i-${name}`} viewBox={viewBox} set:html={drawing} />)}
+</svg>

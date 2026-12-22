@@ -1,0 +1,14 @@
+---
+/** The pages above this one. The page itself is only in the structured data. */
+import type { Crumb } from '../lib/schema';
+import { href } from '../lib/urls';
+
+interface Props {
+	crumbs: Crumb[];
+}
+const { crumbs } = Astro.props;
+---
+
+<nav class="crumbs" aria-label="Breadcrumb">
+	<ol>{crumbs.map(({ name, path }) => <li><a href={href(path)}>{name}</a></li>)}</ol>
+</nav>
